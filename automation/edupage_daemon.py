@@ -138,6 +138,38 @@ class EdupageClient:
             })
         return out
 
+    def _read_timetable(self, day):
+        """Rozvrh na daný deň.
+
+        Rodičovské konto vlastný rozvrh nemá — edupage-api to rieši cez
+        switch_to_child(). Po načítaní sa prepneme späť na rodiča, aby to
+        neovplyvnilo ďalšie volania.
+        """
+        data = getattr(self.session, "data", None) or {}
+        child_ids = data.get("parentStudentids") or []
+        is_parent = "Rodic" in str(self.session.get_user_id() or "")
+
+        if is_parent and child_ids:
+            self.session.switch_to_child(child_ids[0])
+            try:
+                return self.session.get_my_timetable(day)
+            finally:
+                # switch_to_parent() v edupage-api 0.13.3 skladá rid bez role
+                # ("edupage;{subdomain};{username}" namiesto "...;rodic"),
+                # EduPage ho odmietne a metóda hodí UnknownServerError bez
+                # textu. Rozvrh je posledné čítanie, takže návrat na rodiča
+                # nie je kritický — zlyhanie nesmie zhodiť už načítané dáta.
+                try:
+                    self.session.switch_to_parent()
+                except Exception as e:
+                    print(
+                        f"\u26a0\ufe0f N\u00e1vrat na rodi\u010dovsk\u00e9 konto zlyhal ({e!r}), "
+                        "pokra\u010dujem.",
+                        file=sys.stderr,
+                    )
+
+        return self.session.get_my_timetable(day)
+
     def fetch_data(self):
         """Získa známky, písomky a úlohy cez API."""
         if not self.session:
@@ -160,12 +192,11 @@ class EdupageClient:
         except Exception as e:
             print(f"⚠️ Nepodarilo sa načítať testy: {e}", file=sys.stderr)
 
-        # 3. Rozvrh na dnes a zajtra
+        # 3. Rozvrh na dnes
         try:
-            from edupage_api import EduDate
-            today = EduDate.today()
-            timetable = self.session.get_timetable(today)
-        except Exception:
+            timetable = self._read_timetable(date.today())
+        except Exception as e:
+            print(f"\u26a0\ufe0f Nepodarilo sa na\u010d\u00edta\u0165 rozvrh: {e}", file=sys.stderr)
             timetable = None
 
         return {
@@ -417,9 +448,17 @@ def print_summary(data: dict, child_name: str, school: str, lang: str = "sk"):
         try:
             room_label = get_text("classroom", lang)
             for lesson in tt.lessons:
-                print(f"  {lesson.start} - {lesson.end}: {lesson.subject} ({room_label} {lesson.classroom})")
-        except Exception:
-            print(get_text("tt_err", lang))
+                start = lesson.start_time.strftime("%H:%M") if lesson.start_time else "?"
+                end = lesson.end_time.strftime("%H:%M") if lesson.end_time else "?"
+                subj = getattr(lesson.subject, "name", None) or "\u2014"
+                rooms = ", ".join(
+                    r.name for r in (lesson.classrooms or []) if getattr(r, "name", None)
+                )
+                room = f" ({room_label} {rooms})" if rooms else ""
+                note = " \u274c zru\u0161en\u00e1" if lesson.is_cancelled else ""
+                print(f"  {start} - {end}: {subj}{room}{note}")
+        except Exception as e:
+            print(get_text("tt_err", lang) + f" [{e}]")
 
     # Známky
     grades = data.get("grades", [])
