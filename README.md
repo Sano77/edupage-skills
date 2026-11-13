@@ -1,6 +1,6 @@
 # EduPage skills pre Claude
 
-> **Pre rodičov / for parents:** jednoduchý návod je v [docs/pre-rodicov.md](docs/pre-rodicov.md) · [English](docs/pre-rodicov.en.md) · [Čeština](docs/pre-rodicov.cs.md)
+> **Pre rodičov / for parents:** jednoduchý návod je v [docs/pre-rodicov.md](docs/pre-rodicov.md) · [English](docs/for-parents.md) · [Čeština](docs/pro-rodice.md)
 
 Tri skills pre rodičov: **edupage-reader** (prehľad, testy, ospravedlnenky), **edupage-report** (súhrnné reporty a stránka triedy) a **edupage-notify** (upozornenia na nové známky a testy). Celý obsah: [CONTENTS.md](CONTENTS.md).
 
@@ -37,7 +37,7 @@ Príklady: „Upozorni ma, keď pribudne nová známka“, „Sleduj testy a daj
 
 ## Pre viac rodičov / nasadenie
 
-Toto je navrhnuté tak, aby si to **každý rodič nastavil sám** a videl len svoje EduPage — žiadne heslá si navzájom nedávate. Hotový jednostranový návod, ktorý môžeš poslať komukoľvek: **[docs/pre-rodicov.md](docs/pre-rodicov.md)** (aj [English](docs/pre-rodicov.en.md) a [Čeština](docs/pre-rodicov.cs.md)). Nápady do budúcna (vrátane možnej služby) sú v [ROADMAP.md](ROADMAP.md).
+Toto je navrhnuté tak, aby si to **každý rodič nastavil sám** a videl len svoje EduPage — žiadne heslá si navzájom nedávate. Hotový jednostranový návod, ktorý môžeš poslať komukoľvek: **[docs/pre-rodicov.md](docs/pre-rodicov.md)** (aj [English](docs/for-parents.md) a [Čeština](docs/pro-rodice.md)). Nápady do budúcna (vrátane možnej služby) sú v [ROADMAP.md](ROADMAP.md).
 
 ## Inštalácia
 
@@ -51,6 +51,38 @@ Toto je navrhnuté tak, aby si to **každý rodič nastavil sám** a videl len s
 **Claude.ai / desktop app (len skill):** stiahni priečinok `plugins/edupage/skills/edupage-reader`, zabaľ ho do ZIP a nahraj v *Settings → Capabilities → Skills*.
 
 Potrebuješ rozšírenie **Claude in Chrome** a byť v Chrome prihlásený do EduPage.
+
+## Headless Engine (Automatizácia bez prehliadača)
+
+Ak chceš EduPage monitorovať autonómne v príkazovom riadku bez nutnosti spusteného prehliadača Chrome:
+
+1. Nainštaluj závislosti:
+   ```bash
+   pip install -r automation/requirements.txt
+   ```
+2. Vytvor si `.env` súbor (skopíruj `automation/.env.example` do `.env`):
+   ```bash
+   cp automation/.env.example .env
+   ```
+   A doplň prihlasovacie meno, heslo a celú URL školy (alebo subdoménu):
+```env
+EDUPAGE_USERNAME=rodic@example.com
+EDUPAGE_PASSWORD=tajneheslo
+EDUPAGE_URL=https://mojaskola.edupage.org
+```
+
+3. Spusti kontrolu alebo súhrn:
+   ```bash
+   python3 automation/edupage_daemon.py --check     # skontroluje a vypíše len novinky
+   python3 automation/edupage_daemon.py --summary   # vypíše kompletný prehľad
+   python3 automation/edupage_daemon.py --ics       # vygeneruje edupage-events.ics
+   ```
+
+Parametre je možné zadať aj priamo cez prepínače v CLI:
+```bash
+python3 automation/edupage_daemon.py --url "https://mojaskola.edupage.org" --username "..." --password "..."
+```
+
 
 ## Príklady
 
@@ -82,6 +114,45 @@ Install in Claude Code / Cowork:
 ```
 /plugin marketplace add sano77/edupage-skills
 /plugin install edupage@edupage-skills
+```
+
+### Headless Engine (Browserless Automation)
+
+Run EduPage checks directly from the command line without keeping Chrome open (supports macOS, Linux and Windows):
+
+1. Install dependencies:
+   ```bash
+   pip install -r automation/requirements.txt
+   ```
+2. Create your `.env` file (copy `automation/.env.example` to `.env`):
+   - **macOS / Linux:** `cp automation/.env.example .env`
+   - **Windows (PowerShell / CMD):** `copy automation\.env.example .env`
+   
+   Set your credentials and school URL:
+   ```env
+   EDUPAGE_USERNAME=parent@example.com
+   EDUPAGE_PASSWORD=secretpassword
+   EDUPAGE_URL=https://mojaskola.edupage.org
+   ```
+   *(Or just run the script directly — on first launch, it will ask for your URL and credentials interactively).*
+
+3. Run checks:
+   - **macOS / Linux:**
+     ```bash
+     python3 automation/edupage_daemon.py --check
+     python3 automation/edupage_daemon.py --summary
+     python3 automation/edupage_daemon.py --ics
+     ```
+   - **Windows:**
+     ```cmd
+     python automation\edupage_daemon.py --check
+     python automation\edupage_daemon.py --summary
+     python automation\edupage_daemon.py --ics
+     ```
+
+Or pass parameters directly via CLI:
+```bash
+python3 automation/edupage_daemon.py --url "https://mojaskola.edupage.org" --username "..." --password "..."
 ```
 
 Try: *"What's new in EduPage?"*, *"Which tests do the kids have this week?"*, *"Excuse Friday's absence for family reasons."*

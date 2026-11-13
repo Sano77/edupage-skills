@@ -15,6 +15,10 @@ edupage-skills/
 │     │  ├─ SKILL.md                         # Skill 2 – reporty
 │     │  └─ assets/agenda-template.html      # šablóna zdieľateľnej stránky triedy
 │     └─ edupage-notify/SKILL.md             # Skill 3 – upozornenia
+├─ automation/                               # Headless automatizácia & monitor
+│  ├─ edupage_daemon.py                      # samostatný headless CLI skript
+│  ├─ requirements.txt                       # Python závislosti
+│  └─ .env.example                           # vzorová konfigurácia
 ├─ scripts/
 │  ├─ privacy_check.py                       # kontrola osobných údajov v repe
 │  └─ add-privacy-check.sh                   # pridá rovnakú kontrolu do iných repozitárov
