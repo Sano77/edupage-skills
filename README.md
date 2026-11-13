@@ -102,6 +102,10 @@ na rôznych školách) a chceš výsledok dostať e-mailom, použi obálku
    .venv/bin/python automation/daily_check.py
    ```
 
+Hlási nové známky, písomky, domáce úlohy, zverejnené platby a zmeny v rozvrhu
+(suplovanie pre triedu dieťaťa — preto `class` v konfigurácii). Obed a rozvrh
+na dnes nájdeš v `--summary`.
+
 Každé dieťa sa kontroluje zvlášť a má vlastný stavový súbor, takže si stavy
 neprepisujú. Keď nie je nič nové, skript nepošle nič. **Zlyhanie pošle vždy** —
 aby sa nestalo, že kontrola ticho nebeží.
@@ -190,6 +194,10 @@ Copy `automation/children.example.json` to `automation/children.json`, fill it
 in and `chmod 600` it; the file is gitignored, so names, schools and your
 e-mail address stay out of the repository. Then run
 `.venv/bin/python automation/daily_check.py`.
+
+It reports new grades, exams, homework, published payments and timetable
+changes (substitutions for the child's own class — hence `class` in the
+config). Lunch and today's timetable live in `--summary`.
 
 Each child is checked separately with its own state file. Nothing is sent when
 there is nothing new, but failures are always reported, so a silently broken

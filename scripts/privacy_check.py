@@ -32,12 +32,19 @@ def norm(w):
     w = unicodedata.normalize("NFKD", w.lower())
     return "".join(c for c in w if not unicodedata.combining(c))
 
+_SALT = None
+
 def salt():
-    s = os.environ.get("PRIVACY_SALT", "")
-    f = os.path.join(ROOT, ".privacy-salt")
-    if not s and os.path.exists(f):
-        s = open(f).read().strip()
-    return s.encode()
+    # h() sa vola 2x na kazde slovo v repe; bez zapamatania by sa .privacy-salt
+    # cital z disku desattisicekrat a kontrola by trvala minuty
+    global _SALT
+    if _SALT is None:
+        s = os.environ.get("PRIVACY_SALT", "")
+        f = os.path.join(ROOT, ".privacy-salt")
+        if not s and os.path.exists(f):
+            s = open(f).read().strip()
+        _SALT = s.encode()
+    return _SALT
 
 def h(w, key=None):
     return hmac.new(key if key is not None else salt(), norm(w).encode(), hashlib.sha256).hexdigest()

@@ -53,7 +53,7 @@ class TestEdupageAutomation(unittest.TestCase):
         self.assertIn("New grade: MAT 1", en_msg)
 
     def test_3_state_manager_diff(self):
-        """Test detekcie nových známok a písomiek (Diff engine)."""
+        """Test detekcie noviniek vo vsetkych kategoriach (Diff engine)."""
         with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as tf:
             state_file = Path(tf.name)
 
@@ -61,33 +61,47 @@ class TestEdupageAutomation(unittest.TestCase):
             mgr = StateManager(state_file)
             child = "test_user @ mojaskola"
 
-            # 1. Beh: Baseline - nič nesmie byť označené ako "nové"
-            initial_grades = [{"subject": "SJL", "date": "2026-11-10", "value": "1"}]
-            initial_tests = [{"subject": "MAT", "due_date": "2026-11-14", "title": "Rovnice"}]
+            zaklad = {
+                "grades": [{"subject": "SJL", "date": "2026-11-10", "value": "1"}],
+                "tests": [{"subject": "MAT", "due_date": "2026-11-14", "title": "Rovnice"}],
+                "homework": [{"subject": "ANJ", "due_date": "2026-11-15", "title": "PZ 12"}],
+                "payments": [{"date": "2026-11-01", "text": "Poplatok za SvP"}],
+                "substitutions": [{"date": "2026-11-14", "lesson": 1, "title": "SJL supluje Novak"}],
+            }
 
-            is_first, new_g, new_t = mgr.diff_and_update(child, initial_grades, initial_tests)
+            # 1. beh: baseline - nic nesmie byt nove
+            is_first, nove = mgr.diff_and_update(child, zaklad)
             self.assertTrue(is_first)
-            self.assertEqual(len(new_g), 0)
-            self.assertEqual(len(new_t), 0)
+            for kat, polozky in nove.items():
+                self.assertEqual(len(polozky), 0, f"{kat} nema byt nove pri prvom behu")
             mgr.save()
 
-            # 2. Beh: Žiadna zmena
+            # 2. beh: ziadna zmena
             mgr2 = StateManager(state_file)
-            is_first, new_g, new_t = mgr2.diff_and_update(child, initial_grades, initial_tests)
+            is_first, nove = mgr2.diff_and_update(child, zaklad)
             self.assertFalse(is_first)
-            self.assertEqual(len(new_g), 0)
-            self.assertEqual(len(new_t), 0)
+            for kat, polozky in nove.items():
+                self.assertEqual(len(polozky), 0, f"{kat} sa nemalo zmenit")
 
-            # 3. Beh: Pribudla nová známka z DEJ a nová písomka z FYZ
-            updated_grades = initial_grades + [{"subject": "DEJ", "date": "2026-11-13", "value": "2"}]
-            updated_tests = initial_tests + [{"subject": "FYZ", "due_date": "2026-11-16", "title": "Sily"}]
-
-            is_first, new_g, new_t = mgr2.diff_and_update(child, updated_grades, updated_tests)
+            # 3. beh: do kazdej kategorie pribudne jedna polozka
+            zmenene = {
+                "grades": zaklad["grades"] + [{"subject": "DEJ", "date": "2026-11-13", "value": "2"}],
+                "tests": zaklad["tests"] + [{"subject": "FYZ", "due_date": "2026-11-16", "title": "Sily"}],
+                "homework": zaklad["homework"] + [{"subject": "BIO", "due_date": "2026-11-17", "title": "Huby"}],
+                "payments": zaklad["payments"] + [{"date": "2026-11-13", "text": "Muzikal"}],
+                "substitutions": zaklad["substitutions"] + [{"date": "2026-11-14", "lesson": 3, "title": "MAT odpada"}],
+            }
+            is_first, nove = mgr2.diff_and_update(child, zmenene)
             self.assertFalse(is_first)
-            self.assertEqual(len(new_g), 1)
-            self.assertEqual(new_g[0]["subject"], "DEJ")
-            self.assertEqual(len(new_t), 1)
-            self.assertEqual(new_t[0]["subject"], "FYZ")
+            self.assertEqual([g["subject"] for g in nove["grades"]], ["DEJ"])
+            self.assertEqual([t["subject"] for t in nove["tests"]], ["FYZ"])
+            self.assertEqual([h["subject"] for h in nove["homework"]], ["BIO"])
+            self.assertEqual([p["text"] for p in nove["payments"]], ["Muzikal"])
+            self.assertEqual([z["lesson"] for z in nove["substitutions"]], [3])
+
+            # 4. kategoria, ktoru tento beh necital, sa zo stavu nesmie stratit
+            is_first, _ = mgr2.diff_and_update(child, {"grades": zmenene["grades"]})
+            self.assertIn("payments", mgr2.state["children"][child])
 
         finally:
             if state_file.exists():

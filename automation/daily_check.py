@@ -43,13 +43,14 @@ DETI = [
 ]
 
 
-def skontroluj(url: str, state: str):
+def skontroluj(url: str, state: str, trieda: str = ""):
     """Vráti (vystup, chyba). Chyba je None, keď beh prešiel."""
     env = dict(os.environ, SILENT_NO_CHANGE="true")
     try:
         r = subprocess.run(
             [str(PYBIN), str(DAEMON), "--check",
-             "--url", url, "--state-file", str(REPO / state)],
+             "--url", url, "--state-file", str(REPO / state),
+             *(["--class", trieda] if trieda else [])],
             capture_output=True, text=True, env=env, cwd=str(REPO), timeout=180,
         )
     except subprocess.TimeoutExpired:
@@ -93,7 +94,7 @@ def main() -> int:
     casti, chyby = [], []
 
     for meno, trieda, url, state in DETI:
-        vystup, chyba = skontroluj(url, state)
+        vystup, chyba = skontroluj(url, state, trieda)
         if chyba:
             chyby.append(f"⚠️ {meno} ({trieda}): {chyba}")
             continue

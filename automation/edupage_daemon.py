@@ -68,10 +68,11 @@ def load_env(env_path: Path):
 
 class EdupageClient:
     """Wrapper okolo edupage-api s fallbackom pre prípadné chýbajúce závislosti."""
-    def __init__(self, username, password, subdomain):
+    def __init__(self, username, password, subdomain, trieda=None):
         self.username = username
         self.password = password
         self.subdomain = subdomain
+        self.trieda = trieda
         self.session = None
 
     def connect(self):
@@ -138,6 +139,70 @@ class EdupageClient:
             })
         return out
 
+    def _read_homework(self):
+        """Domáce úlohy z timeline (EventType.HOMEWORK)."""
+        out = []
+        for n in self.session.get_notifications() or []:
+            if not str(getattr(n, "event_type", "")).endswith("HOMEWORK"):
+                continue  # H_HOMEWORK je len príznak, nie úloha
+            if str(getattr(n, "event_type", "")).endswith("H_HOMEWORK"):
+                continue
+            ad = n.additional_data if isinstance(n.additional_data, dict) else {}
+            when = n.event_time.date().isoformat() if n.event_time else (ad.get("date") or "")
+            out.append({
+                "subject": self._subject_name(ad.get("predmetid")),
+                "due_date": when,
+                "date": when,
+                "title": (ad.get("nazov") or (n.text or "")).strip(),
+            })
+        return out
+
+    def _read_payments(self):
+        """Zverejnené poplatky (EventType.PAYMENTS_PUBLISHED)."""
+        out = []
+        for n in self.session.get_notifications() or []:
+            if not str(getattr(n, "event_type", "")).endswith("PAYMENTS_PUBLISHED"):
+                continue
+            out.append({
+                "date": n.timestamp.date().isoformat() if n.timestamp else "",
+                "text": (n.text or "").strip(),
+            })
+        return out
+
+    def _read_substitutions(self, days, trieda):
+        """Suplovanie pre triedu dieťaťa.
+
+        get_timetable_changes() vracia zmeny za celú školu, takže bez filtra
+        na triedu je to nepoužiteľné (5.B dostane zmeny 4.D).
+        """
+        if not trieda:
+            return []
+        hladana = trieda.strip().lower()
+        out = []
+        for day in days:
+            try:
+                zmeny = self.session.get_timetable_changes(day) or []
+            except Exception as e:
+                print(f"\u26a0\ufe0f Suplovanie {day}: {e}", file=sys.stderr)
+                continue
+            for z in zmeny:
+                if (getattr(z, "change_class", "") or "").strip().lower() != hladana:
+                    continue
+                out.append({
+                    "date": day.isoformat(),
+                    "lesson": getattr(z, "lesson_n", None),
+                    "title": (getattr(z, "title", "") or "").strip(),
+                })
+        return out
+
+    def _read_meals(self, day):
+        """Obedy. Niektoré školy jedáleň nemajú a knižnica na tom padá."""
+        try:
+            return self.session.get_meals(day)
+        except Exception as e:
+            print(f"\u26a0\ufe0f Obedy nedostupn\u00e9: {e}", file=sys.stderr)
+            return None
+
     def _read_timetable(self, day):
         """Rozvrh na daný deň.
 
@@ -178,6 +243,9 @@ class EdupageClient:
         grades = []
         tests = []
         homework = []
+        payments = []
+        substitutions = []
+        meals = None
         timetable = None
 
         # 1. Známky
@@ -188,9 +256,19 @@ class EdupageClient:
 
         # 2. Písomky a testy
         try:
-            homework = self._read_tests()
+            tests = self._read_tests()
         except Exception as e:
             print(f"⚠️ Nepodarilo sa načítať testy: {e}", file=sys.stderr)
+
+        # 2b. Domáce úlohy a platby
+        try:
+            homework = self._read_homework()
+        except Exception as e:
+            print(f"⚠️ Nepodarilo sa načítať domáce úlohy: {e}", file=sys.stderr)
+        try:
+            payments = self._read_payments()
+        except Exception as e:
+            print(f"⚠️ Nepodarilo sa načítať platby: {e}", file=sys.stderr)
 
         # 3. Rozvrh na dnes
         try:
@@ -199,10 +277,20 @@ class EdupageClient:
             print(f"\u26a0\ufe0f Nepodarilo sa na\u010d\u00edta\u0165 rozvrh: {e}", file=sys.stderr)
             timetable = None
 
+        # 4. Suplovanie na dnes a zajtra + obedy
+        dnes = date.today()
+        substitutions = self._read_substitutions([dnes, dnes + timedelta(days=1)],
+                                                 self.trieda)
+        meals = self._read_meals(dnes)
+
         return {
             "grades": grades,
+            "tests": tests,
             "homework": homework,
-            "timetable": timetable
+            "payments": payments,
+            "substitutions": substitutions,
+            "meals": meals,
+            "timetable": timetable,
         }
 
 
@@ -228,37 +316,45 @@ class StateManager:
         except Exception as e:
             print(f"Chyba pri ukladaní stavu: {e}", file=sys.stderr)
 
-    def diff_and_update(self, child_key: str, current_grades: list, current_tests: list):
+    def diff_and_update(self, child_key: str, current: dict):
+        """Porovná aktuálne dáta so stavom a vráti (prvy_beh, {kategoria: [nove]}).
+
+        Formát kľúčov:
+          grades   'Predmet|Dátum|Hodnota'
+          tests/hw 'Predmet|Dátum|Názov'
+          payments 'Dátum|Text'
+          substit. 'Dátum|Hodina|Text'
         """
-        Vypočíta zmeny (nové známky, nové testy).
-        Formát záznamov:
-          grade: 'Predmet|Dátum|Hodnota'
-          test:  'Predmet|Dátum|Názov'
-        """
-        is_first_run = child_key not in self.state["children"]
-        prev_data = self.state["children"].get(child_key, {"grades": [], "tests": []})
-
-        prev_grades = set(prev_data.get("grades", []))
-        prev_tests = set(prev_data.get("tests", []))
-
-        curr_grade_keys = [self._format_grade_key(g) for g in current_grades]
-        curr_test_keys = [self._format_test_key(t) for t in current_tests]
-
-        if is_first_run:
-            new_grades = []
-            new_tests = []
-        else:
-            new_grades = [g for g, k in zip(current_grades, curr_grade_keys) if k not in prev_grades]
-            new_tests = [t for t, k in zip(current_tests, curr_test_keys) if k not in prev_tests]
-
-        # Aktualizácia vnútornej štruktúry
-        self.state["children"][child_key] = {
-            "grades": curr_grade_keys,
-            "tests": curr_test_keys,
-            "lastChecked": datetime.now().isoformat()
+        keyfn = {
+            "grades": self._format_grade_key,
+            "tests": self._format_test_key,
+            "homework": self._format_test_key,
+            "payments": self._format_payment_key,
+            "substitutions": self._format_subst_key,
         }
 
-        return is_first_run, new_grades, new_tests
+        is_first_run = child_key not in self.state["children"]
+        prev = self.state["children"].get(child_key, {})
+
+        nove = {}
+        zapis = {"lastChecked": datetime.now().isoformat()}
+
+        for kat, items in current.items():
+            fn = keyfn.get(kat)
+            if fn is None:
+                continue
+            kluce = [fn(x) for x in items]
+            predtym = set(prev.get(kat, []))
+            nove[kat] = ([] if is_first_run
+                         else [x for x, k in zip(items, kluce) if k not in predtym])
+            zapis[kat] = kluce
+
+        # kategorie, ktore sme teraz necitali, nechame v stave tak ako boli
+        for kat, hodnota in prev.items():
+            zapis.setdefault(kat, hodnota)
+
+        self.state["children"][child_key] = zapis
+        return is_first_run, nove
 
     @staticmethod
     def _format_grade_key(grade):
@@ -272,6 +368,18 @@ class StateManager:
         dt = getattr(grade, "date", "")
         val = getattr(grade, "grade", getattr(grade, "value", ""))
         return f"{subj}|{dt}|{val}"
+
+    @staticmethod
+    def _format_payment_key(p):
+        if isinstance(p, dict):
+            return f"{p.get('date','')}|{p.get('text','')}"
+        return str(p)
+
+    @staticmethod
+    def _format_subst_key(z):
+        if isinstance(z, dict):
+            return f"{z.get('date','')}|{z.get('lesson','')}|{z.get('title','')}"
+        return str(z)
 
     @staticmethod
     def _format_test_key(test):
@@ -294,8 +402,12 @@ MESSAGES = {
         "next_test": "📌 Najbližšia písomka / úloha: {test}",
         "nothing_new": "nič nové",
         "new_grade": "🆕 Nová známka: {subject} {value} ({date})",
+        "new_homework": "📕 Nová DÚ: {subject} – {title} ({date})",
+        "new_payment": "💶 Nová platba: {text}",
+        "new_subst": "🔁 Zmena rozvrhu {date}: {title}",
+        "section_meals": "🍽️ Obed dnes:",
         "new_grade_t": "🆕 Nová známka: {subject} {value} – {title} ({date})",
-        "new_test": "🆕 Nový test / DÚ: {subject} – {title} ({date})",
+        "new_test": "🆕 Nová písomka: {subject} – {title} ({date})",
         "title_summary": "📚 EduPage Súhrn – {date}",
         "section_hw": "📝 Písomky a domáce úlohy:",
         "no_hw": "  (žiadne nadchádzajúce úlohy)",
@@ -321,8 +433,12 @@ MESSAGES = {
         "next_test": "📌 Next upcoming test / homework: {test}",
         "nothing_new": "nothing new",
         "new_grade": "🆕 New grade: {subject} {value} ({date})",
+        "new_homework": "📕 New homework: {subject} – {title} ({date})",
+        "new_payment": "💶 New payment: {text}",
+        "new_subst": "🔁 Timetable change {date}: {title}",
+        "section_meals": "🍽️ Lunch today:",
         "new_grade_t": "🆕 New grade: {subject} {value} – {title} ({date})",
-        "new_test": "🆕 New test / homework: {subject} – {title} ({date})",
+        "new_test": "🆕 New exam: {subject} – {title} ({date})",
         "title_summary": "📚 EduPage Summary – {date}",
         "section_hw": "📝 Tests and homework:",
         "no_hw": "  (no upcoming tasks)",
@@ -414,10 +530,17 @@ def _urgency(date_str: str) -> str:
     return ""
 
 
-def print_console_notification(child_name: str, school: str, is_first: bool, new_grades: list, new_tests: list, silent_no_change: bool, lang: str = "sk"):
+def print_console_notification(child_name: str, school: str, is_first: bool, nove: dict, silent_no_change: bool, lang: str = "sk"):
     """Vypíše prehľadnú notifikáciu v štýle edupage-notify do konzoly."""
     today_str = date.today().strftime("%d.%m.%Y")
     
+    new_grades = nove.get("grades", [])
+    new_tests = nove.get("tests", [])
+    new_hw = nove.get("homework", [])
+    new_pay = nove.get("payments", [])
+    new_sub = nove.get("substitutions", [])
+    je_nieco = any((new_grades, new_tests, new_hw, new_pay, new_sub))
+
     if is_first:
         print("\n" + get_text("title_notify", lang, date=today_str))
         print(f"👤 {child_name} – {school}")
@@ -427,7 +550,7 @@ def print_console_notification(child_name: str, school: str, is_first: bool, new
             print(get_text("next_test", lang, test=_test_label(najblizsi)))
         return
 
-    if not new_grades and not new_tests:
+    if not je_nieco:
         if not silent_no_change:
             print("\n" + get_text("title_notify", lang, date=today_str))
             print(f"👤 {child_name} – {school}")
@@ -455,6 +578,19 @@ def print_console_notification(child_name: str, school: str, is_first: bool, new
         key = "new_grade_t" if top else "new_grade"
         print(get_text(key, lang, subject=subj, value=val, date=dt, title=top))
 
+    for h in sorted(new_hw, key=_test_date):
+        dt = _test_date(h)
+        znak = _urgency(dt)
+        riadok = get_text("new_homework", lang, subject=h.get("subject", ""),
+                          title=h.get("title", ""), date=dt)
+        print(znak + riadok.removeprefix("📕 ") if znak else riadok)
+
+    for z in sorted(new_sub, key=lambda x: (x.get("date", ""), x.get("lesson") or 0)):
+        print(get_text("new_subst", lang, date=z.get("date", ""), title=z.get("title", "")))
+
+    for pl in new_pay:
+        print(get_text("new_payment", lang, text=pl.get("text", "")))
+
 
 def print_summary(data: dict, child_name: str, school: str, lang: str = "sk"):
     """Vypíše celkový súhrn účtu."""
@@ -462,8 +598,10 @@ def print_summary(data: dict, child_name: str, school: str, lang: str = "sk"):
     print("\n" + get_text("title_summary", lang, date=today_str))
     print(f"👤 {child_name} – {school}\n")
 
-    # Písomky / DÚ
-    homework = data.get("homework", [])
+    # Písomky / DÚ — zoradene podľa termínu, staré nezobrazujeme
+    homework = [x for x in (data.get("tests", []) + data.get("homework", []))
+                if _test_date(x) >= date.today().isoformat()]
+    homework.sort(key=_test_date)
     print(get_text("section_hw", lang))
     if not homework:
         print(get_text("no_hw", lang))
@@ -496,6 +634,15 @@ def print_summary(data: dict, child_name: str, school: str, lang: str = "sk"):
         except Exception as e:
             print(get_text("tt_err", lang) + f" [{e}]")
 
+    # Obed
+    meals = data.get("meals")
+    nazov_obeda = getattr(getattr(meals, "lunch", None), "title", None) if meals else None
+    if nazov_obeda:
+        print("\n" + get_text("section_meals", lang))
+        for r in str(nazov_obeda).splitlines():
+            if r.strip():
+                print("  " + r.strip())
+
     # Známky
     grades = data.get("grades", [])
     print("\n" + get_text("section_grades", lang, count=len(grades)))
@@ -517,6 +664,8 @@ def main():
     parser.add_argument("--summary", action="store_true", help="Vypíše kompletný súhrn")
     parser.add_argument("--ics", action="store_true", help="Vygeneruje kalendár edupage-events.ics")
     parser.add_argument("--dry-run", action="store_true", help="Neukladá aktualizovaný stav do JSON")
+    parser.add_argument("--class", dest="trieda", default=None,
+                        help="Trieda dieťaťa (napr. 5.B) — filter suplovania")
     parser.add_argument("--state-file", default=None, help="Cesta k stavovému súboru")
     parser.add_argument("--env-file", default=None, help="Cesta k .env súboru")
     args = parser.parse_args()
@@ -589,7 +738,8 @@ def main():
         sys.exit(1)
 
     # 2. Inicializácia klienta a zber dát
-    client = EdupageClient(username, password, subdomain)
+    trieda = args.trieda or os.environ.get("EDUPAGE_CLASS")
+    client = EdupageClient(username, password, subdomain, trieda)
     try:
         data = client.fetch_data()
     except Exception as e:
@@ -605,25 +755,24 @@ def main():
     # 4. Akcia --ics
     if args.ics:
         ics_path = repo_root / "edupage-events.ics"
-        generate_ics(data.get("homework", []), ics_path, lang=lang)
+        generate_ics(data.get("tests", []) + data.get("homework", []), ics_path, lang=lang)
 
     # 5. Akcia --check (Diff a Notifikácia do konzoly)
     if args.check:
         state_path = Path(args.state_file) if args.state_file else (repo_root / "edupage-notify-state.json")
         manager = StateManager(state_path)
 
-        is_first, new_grades, new_tests = manager.diff_and_update(
+        is_first, nove = manager.diff_and_update(
             child_key=child_key,
-            current_grades=data.get("grades", []),
-            current_tests=data.get("homework", [])
+            current={k: data.get(k, []) for k in
+                     ("grades", "tests", "homework", "payments", "substitutions")},
         )
 
         print_console_notification(
             child_name=username,
             school=f"{subdomain}.edupage.org",
             is_first=is_first,
-            new_grades=new_grades,
-            new_tests=new_tests,
+            nove=nove,
             silent_no_change=silent_no_change,
             lang=lang
         )
