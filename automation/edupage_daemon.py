@@ -66,6 +66,11 @@ def load_env(env_path: Path):
         print(f"⚠️ Varovanie: Nepodarilo sa načítať .env: {e}", file=sys.stderr)
 
 
+def _jeden_riadok(text) -> str:
+    """Zlúči viacriadkový text do jedného riadku a zbaví ho prebytočných medzier."""
+    return " ".join((text or "").split())
+
+
 class EdupageClient:
     """Wrapper okolo edupage-api s fallbackom pre prípadné chýbajúce závislosti."""
     def __init__(self, username, password, subdomain, trieda=None):
@@ -116,7 +121,7 @@ class EdupageClient:
                 "subject": self._subject_name(g.get("predmetid")),
                 "date": (g.get("datum") or "")[:10],
                 "value": g.get("data"),
-                "title": ev.get("p_meno") or "",
+                "title": _jeden_riadok(ev.get("p_meno")),
                 "signed_by_parent": bool(g.get("podpisane_rodic")),
             })
         return out
@@ -135,7 +140,7 @@ class EdupageClient:
                 "subject": self._subject_name(ad.get("subjectid")),
                 "due_date": when,
                 "date": when,
-                "title": (ad.get("name") or (n.text or "")).strip(),
+                "title": _jeden_riadok(ad.get("name") or n.text),
             })
         return out
 
@@ -153,7 +158,7 @@ class EdupageClient:
                 "subject": self._subject_name(ad.get("predmetid")),
                 "due_date": when,
                 "date": when,
-                "title": (ad.get("nazov") or (n.text or "")).strip(),
+                "title": _jeden_riadok(ad.get("nazov") or n.text),
             })
         return out
 
@@ -191,7 +196,7 @@ class EdupageClient:
                 out.append({
                     "date": day.isoformat(),
                     "lesson": getattr(z, "lesson_n", None),
-                    "title": (getattr(z, "title", "") or "").strip(),
+                    "title": _jeden_riadok(getattr(z, "title", "")),
                 })
         return out
 
@@ -344,8 +349,11 @@ class StateManager:
             if fn is None:
                 continue
             kluce = [fn(x) for x in items]
+            # kategoria, ktoru stav este nepozna, sa len zalozi — inak by sa pri
+            # jej pridani vyhlasilo za nove uplne vsetko od zaciatku roka
+            nova_kategoria = kat not in prev
             predtym = set(prev.get(kat, []))
-            nove[kat] = ([] if is_first_run
+            nove[kat] = ([] if (is_first_run or nova_kategoria)
                          else [x for x, k in zip(items, kluce) if k not in predtym])
             zapis[kat] = kluce
 
@@ -539,6 +547,10 @@ def print_console_notification(child_name: str, school: str, is_first: bool, nov
     new_hw = nove.get("homework", [])
     new_pay = nove.get("payments", [])
     new_sub = nove.get("substitutions", [])
+    # Písomka ani úloha po termíne už rodičovi nepomôže
+    _dnes = date.today().isoformat()
+    new_tests = [x for x in new_tests if _test_date(x) >= _dnes]
+    new_hw = [x for x in new_hw if _test_date(x) >= _dnes]
     je_nieco = any((new_grades, new_tests, new_hw, new_pay, new_sub))
 
     if is_first:

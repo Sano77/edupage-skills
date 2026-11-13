@@ -103,6 +103,23 @@ class TestEdupageAutomation(unittest.TestCase):
             is_first, _ = mgr2.diff_and_update(child, {"grades": zmenene["grades"]})
             self.assertIn("payments", mgr2.state["children"][child])
 
+            # 5. uplne nova kategoria sa ma len zalozit, nie vyhlasit za nove
+            mgr3 = StateManager(state_file)
+            mgr3.state["children"][child] = {"grades": []}  # stav bez 'homework'
+            _, nove = mgr3.diff_and_update(child, {
+                "grades": [],
+                "homework": [{"subject": "ANJ", "due_date": "2026-11-20", "title": "PZ 14"}],
+            })
+            self.assertEqual(nove["homework"], [],
+                             "nova kategoria sa nesmie cela vyhlasit za nove")
+            # az dalsi beh hlasi skutocne pribudnute
+            _, nove = mgr3.diff_and_update(child, {
+                "grades": [],
+                "homework": [{"subject": "ANJ", "due_date": "2026-11-20", "title": "PZ 14"},
+                             {"subject": "BIO", "due_date": "2026-11-21", "title": "Huby"}],
+            })
+            self.assertEqual([h["subject"] for h in nove["homework"]], ["BIO"])
+
         finally:
             if state_file.exists():
                 state_file.unlink()
