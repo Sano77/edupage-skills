@@ -1,0 +1,9 @@
+{
+  "_comment": "Skopíruj ako children.json a vyplň. children.json je v .gitignore.",
+  "recipient": "rodic@example.com",
+  "smtp_script": "~/cesta/k/send_smtp_to.py",
+  "children": [
+    {"name": "Meno1", "class": "5.B",  "url": "https://mojaskola.edupage.org", "state_file": "state-meno1.json"},
+    {"name": "Meno2", "class": "II.D", "url": "https://mojeskola.edupage.org", "state_file": "state-meno2.json"}
+  ]
+}

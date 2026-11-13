@@ -83,6 +83,32 @@ Parametre je možné zadať aj priamo cez prepínače v CLI:
 python3 automation/edupage_daemon.py --url "https://mojaskola.edupage.org" --username "..." --password "..."
 ```
 
+### Denná kontrola viacerých detí s e-mailom
+
+`edupage_daemon.py` rieši jednu školu na jeden beh. Ak máš viac detí (prípadne
+na rôznych školách) a chceš výsledok dostať e-mailom, použi obálku
+`automation/daily_check.py`.
+
+1. Skopíruj vzor konfigurácie a vyplň ho:
+   ```bash
+   cp automation/children.example.json automation/children.json
+   chmod 600 automation/children.json
+   ```
+   `children.json` je v `.gitignore` — mená detí, školy ani tvoj e-mail sa
+   tak nedostanú do repozitára.
+
+2. Spusti:
+   ```bash
+   .venv/bin/python automation/daily_check.py
+   ```
+
+Každé dieťa sa kontroluje zvlášť a má vlastný stavový súbor, takže si stavy
+neprepisujú. Keď nie je nič nové, skript nepošle nič. **Zlyhanie pošle vždy** —
+aby sa nestalo, že kontrola ticho nebeží.
+
+`smtp_script` v konfigurácii je cesta k vlastnému skriptu na odoslanie pošty
+s rozhraním `send_smtp_to.py <prijemca> <predmet> <html_subor> [text_subor]`.
+
 
 ## Príklady
 
@@ -154,6 +180,20 @@ Or pass parameters directly via CLI:
 ```bash
 python3 automation/edupage_daemon.py --url "https://mojaskola.edupage.org" --username "..." --password "..."
 ```
+
+#### Daily check for several children, delivered by e-mail
+
+`edupage_daemon.py` handles one school per run. For several children — possibly
+at different schools — and e-mail delivery, use `automation/daily_check.py`.
+
+Copy `automation/children.example.json` to `automation/children.json`, fill it
+in and `chmod 600` it; the file is gitignored, so names, schools and your
+e-mail address stay out of the repository. Then run
+`.venv/bin/python automation/daily_check.py`.
+
+Each child is checked separately with its own state file. Nothing is sent when
+there is nothing new, but failures are always reported, so a silently broken
+check cannot go unnoticed.
 
 Try: *"What's new in EduPage?"*, *"Which tests do the kids have this week?"*, *"Excuse Friday's absence for family reasons."*
 

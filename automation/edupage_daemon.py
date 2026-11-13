@@ -294,6 +294,7 @@ MESSAGES = {
         "next_test": "📌 Najbližšia písomka / úloha: {test}",
         "nothing_new": "nič nové",
         "new_grade": "🆕 Nová známka: {subject} {value} ({date})",
+        "new_grade_t": "🆕 Nová známka: {subject} {value} – {title} ({date})",
         "new_test": "🆕 Nový test / DÚ: {subject} – {title} ({date})",
         "title_summary": "📚 EduPage Súhrn – {date}",
         "section_hw": "📝 Písomky a domáce úlohy:",
@@ -320,6 +321,7 @@ MESSAGES = {
         "next_test": "📌 Next upcoming test / homework: {test}",
         "nothing_new": "nothing new",
         "new_grade": "🆕 New grade: {subject} {value} ({date})",
+        "new_grade_t": "🆕 New grade: {subject} {value} – {title} ({date})",
         "new_test": "🆕 New test / homework: {subject} – {title} ({date})",
         "title_summary": "📚 EduPage Summary – {date}",
         "section_hw": "📝 Tests and homework:",
@@ -348,7 +350,8 @@ def get_text(key: str, lang: str = "sk", **kwargs) -> str:
         lang = "en" if lang.startswith("en") else "sk"
     template = MESSAGES.get(lang, MESSAGES["sk"]).get(key, MESSAGES["sk"].get(key, ""))
     return template.format(**kwargs) if kwargs else template
-    """Vygeneruje štandardný .ics súbor s blížiacimi sa testami a úlohami."""
+
+
 def generate_ics(tests: list, output_path: Path, lang: str = "sk"):
     """Vygeneruje štandardný .ics súbor s blížiacimi sa testami a úlohami."""
     lines = [
@@ -385,6 +388,32 @@ def generate_ics(tests: list, output_path: Path, lang: str = "sk"):
     print(get_text("cal_created", lang, path=output_path))
 
 
+def _test_date(t) -> str:
+    """Dátum testu ako YYYY-MM-DD; neznámy dátum ide na koniec zoznamu."""
+    if isinstance(t, dict):
+        return t.get("due_date") or t.get("date") or "9999-12-31"
+    return getattr(t, "due_date", None) or getattr(t, "date", None) or "9999-12-31"
+
+
+def _test_label(t) -> str:
+    subj = t.get("subject") if isinstance(t, dict) else getattr(t, "subject", "")
+    top = t.get("title") if isinstance(t, dict) else getattr(t, "title", "")
+    return f"{subj} – {top} ({_test_date(t)})".strip(" –")
+
+
+def _urgency(date_str: str) -> str:
+    """🔴 dnes/zajtra, 🟡 do 7 dní, inak bez označenia."""
+    try:
+        delta = (date.fromisoformat(date_str) - date.today()).days
+    except Exception:
+        return ""
+    if 0 <= delta <= 1:
+        return "🔴 "
+    if 1 < delta <= 7:
+        return "🟡 "
+    return ""
+
+
 def print_console_notification(child_name: str, school: str, is_first: bool, new_grades: list, new_tests: list, silent_no_change: bool, lang: str = "sk"):
     """Vypíše prehľadnú notifikáciu v štýle edupage-notify do konzoly."""
     today_str = date.today().strftime("%d.%m.%Y")
@@ -394,7 +423,8 @@ def print_console_notification(child_name: str, school: str, is_first: bool, new
         print(f"👤 {child_name} – {school}")
         print(get_text("first_run", lang))
         if new_tests:
-            print(get_text("next_test", lang, test=new_tests[0]))
+            najblizsi = min(new_tests, key=_test_date)
+            print(get_text("next_test", lang, test=_test_label(najblizsi)))
         return
 
     if not new_grades and not new_tests:
@@ -407,17 +437,23 @@ def print_console_notification(child_name: str, school: str, is_first: bool, new
     print("\n" + get_text("title_notify", lang, date=today_str))
     print(f"👤 {child_name} – {school}")
 
+    # Testy idú navrchu — pri nich sa rodič potrebuje zariadiť.
+    for t in sorted(new_tests, key=_test_date):
+        subj = t.get("subject") if isinstance(t, dict) else getattr(t, "subject", "")
+        top = t.get("title") if isinstance(t, dict) else getattr(t, "title", getattr(t, "topic", ""))
+        dt = _test_date(t)
+        znak = _urgency(dt)
+        riadok = get_text("new_test", lang, subject=subj, title=top, date=dt)
+        # pri 🔴/🟡 je 🆕 navyše — naliehavosť už hovorí, že je to nové
+        print(znak + riadok.removeprefix("🆕 ") if znak else riadok)
+
     for g in new_grades:
         subj = g.get("subject") if isinstance(g, dict) else getattr(g, "subject", "")
         val = g.get("value") if isinstance(g, dict) else getattr(g, "grade", getattr(g, "value", ""))
         dt = g.get("date") if isinstance(g, dict) else getattr(g, "date", "")
-        print(get_text("new_grade", lang, subject=subj, value=val, date=dt))
-
-    for t in new_tests:
-        subj = t.get("subject") if isinstance(t, dict) else getattr(t, "subject", "")
-        top = t.get("title") if isinstance(t, dict) else getattr(t, "title", getattr(t, "topic", ""))
-        dt = t.get("due_date") if isinstance(t, dict) else getattr(t, "due_date", getattr(t, "date", ""))
-        print(get_text("new_test", lang, subject=subj, title=top, date=dt))
+        top = g.get("title") if isinstance(g, dict) else getattr(g, "title", "")
+        key = "new_grade_t" if top else "new_grade"
+        print(get_text(key, lang, subject=subj, value=val, date=dt, title=top))
 
 
 def print_summary(data: dict, child_name: str, school: str, lang: str = "sk"):

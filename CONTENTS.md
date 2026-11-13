@@ -17,6 +17,9 @@ edupage-skills/
 │     └─ edupage-notify/SKILL.md             # Skill 3 – upozornenia
 ├─ automation/                               # Headless automatizácia & monitor
 │  ├─ edupage_daemon.py                      # samostatný headless CLI skript
+│  ├─ daily_check.py                         # denná kontrola viacerých detí + e-mail
+│  ├─ children.example.json                  # vzor konfigurácie detí pre daily_check
+│  ├─ test_daemon.py                         # testy
 │  ├─ requirements.txt                       # Python závislosti
 │  └─ .env.example                           # vzorová konfigurácia
 ├─ scripts/
