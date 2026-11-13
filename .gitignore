@@ -10,3 +10,5 @@ edupage-notify-state.json
 
 state-*.json
 children.json
+run.log
+run.err
