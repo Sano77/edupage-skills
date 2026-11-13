@@ -5,7 +5,14 @@ description: "Watches EduPage for new grades and newly announced tests and alert
 
 # EduPage – alerts for new grades and tests
 
-Checks EduPage and reports **only what is new** since the previous check: new grades and newly announced tests/exams. Data is read exactly like in **edupage-reader** (Claude in Chrome, the signed-in parent account, school switching via the account menu); read that skill first if it is installed. **Write the alert in the user's language.**
+Checks EduPage and reports **only what is new** since the previous check: new grades and newly announced tests/exams.
+
+Can be run via:
+1. **Headless Engine (Recommended for automation):**
+   Run `python3 automation/edupage_daemon.py --check`. If `.env` is missing, ask the user in chat for their EduPage URL, username and password, save it to `.env` (with `chmod 600`), and run the check.
+2. **Claude in Chrome:** Read from the active browser session via edupage-reader.
+
+**Write the alert in the user's language.**
 
 Use this for a running watch (e.g. a scheduled afternoon check), not for a full overview – that is what edupage-reader does.
 

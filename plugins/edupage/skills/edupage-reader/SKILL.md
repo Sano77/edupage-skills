@@ -25,11 +25,22 @@ Nothing is hard-coded; the skill discovers children and schools from the account
 
 **Switching schools:** a direct link to another school often lands on the login page. Instead open `/user/` on a school where the user is signed in, click the name at the top right and pick the other school (role Parent). It switches without a password. Wait ~3 s, then navigate directly to that school's paths. Work in one tab and handle schools one after another.
 
-## Access
+## Access & Data Providers
 
+The skill can read EduPage using two methods:
+
+### Method A: Headless API (Fast & automated)
+If configured, the skill can directly run the headless automation script:
+```bash
+python3 automation/edupage_daemon.py --summary
+```
+If `.env` does not exist yet and the user wants to use headless mode, the agent can prompt the user for their EduPage URL and credentials, save them into `.env` (with `chmod 600`), and run the daemon.
+
+### Method B: Claude in Chrome (Browser session)
+- Used when running interactively without storing credentials.
 - Only via **Claude in Chrome**, where the user is signed in.
 - At the start load the Chrome tools with a single ToolSearch (`tabs_context_mcp, tabs_create_mcp, tabs_close_mcp, navigate, get_page_text, read_page, find, computer, javascript_tool`), then `tabs_context_mcp`, and open a **new** tab. Close it when done.
-- If a school won't open without login even after switching via the menu → stop and ask the user to sign in themselves. Never ask for, type or store a password.
+- If a school won't open without login even after switching via the menu → ask the user to sign in themselves or offer headless setup.
 - Right after `navigate`, `get_page_text` may fail or show "loading…" – wait 2–3 s and retry.
 - The timetable is a graphical grid – `get_page_text` can't read it, take a **screenshot**.
 
