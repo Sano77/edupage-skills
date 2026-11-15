@@ -1,181 +1,203 @@
 <p align="center">
-  <img src="plugins/edupage/assets/icon.png" alt="EduPage Assistent" width="240">
+  <img src="plugins/edupage/assets/icon.png" alt="EduPage Assistant" width="240">
 </p>
 
-# EduPage skills pre Claude
+<h1 align="center">EduPage Skills for Claude</h1>
 
-> **Pre rodičov / for parents:** jednoduchý návod je v [docs/pre-rodicov.md](docs/pre-rodicov.md) · [English](docs/for-parents.md) · [Čeština](docs/pro-rodice.md)
+<p align="center">
+  <a href="#-slovensky">🇸🇰 Slovensky</a> · <a href="#-english">🇬🇧 English</a> · <a href="docs/pre-rodicov.md">📖 Návod pre rodičov</a> · <a href="docs/for-parents.md">📖 Guide for Parents</a> · <a href="docs/pro-rodice.md">📖 Návod pro rodiče</a>
+</p>
 
-Tri skills pre rodičov: **edupage-reader** (prehľad, testy, ospravedlnenky), **edupage-report** (súhrnné reporty a stránka triedy) a **edupage-notify** (upozornenia na nové známky a testy). Celý obsah: [CONTENTS.md](CONTENTS.md).
+---
 
-Skill, ktorý z rodičovského účtu v [EduPage](https://www.edupage.org) vytiahne to dôležité: **najbližšie testy a písomky**, domáce úlohy, rozvrh, správy od učiteľov a akcie školy. Funguje pre viac detí, aj keď každé chodí na inú školu.
+## 🇸🇰 Slovensky
 
-Claude číta EduPage cez **Claude in Chrome** v tvojom prihlásenom prehliadači. Heslo nikam neukladá a nič neodošle (ospravedlnenka, odpoveď učiteľke…) bez tvojho výslovného „áno“.
+Tri skills a autonómny engine pre rodičov používajúcich [EduPage](https://www.edupage.org):
+1. **edupage-reader** – denný a týždenný prehľad, najbližšie testy, rozvrh, domáce úlohy, obedy a ospravedlnenky.
+2. **edupage-report** – súhrnné rodinné reporty a zdieľateľná stránka triedy s odpočtom do testov.
+3. **edupage-notify** – inteligentné upozornenia len na to, čo pribudlo (nové známky, písomky, úlohy, platby, suplovanie).
+
+Kompletná štruktúra repozitára je popísaná v [CONTENTS.md](CONTENTS.md).
+
+Skill vytiahne z rodičovského účtu v EduPage to najdôležitejšie: **najbližšie testy a písomky navrchu**, domáce úlohy, rozvrh, suplovanie, správy od učiteľov, platby a akcie školy. Funguje pre ľubovoľný počet detí, aj keď každé chodí na inú školu.
+
+Podporuje dva režimy fungovania:
+- **Cez prehliadač (Claude in Chrome):** Číta prihlásený EduPage priamo v tvojom prehliadači. Heslo nikam neukladá a nič neodošle (ospravedlnenka, odpoveď učiteľke, odhlásenie obeda) bez tvojho výslovného „áno“.
+- **Headless Engine (bez prehliadača):** Samostatný Python CLI skript (`automation/edupage_daemon.py`), ktorý komunikuje priamo s EduPage API a dokáže bežať plne automaticky na pozadí (vrátane denného e-mailového súhrnu pre viac detí cez `daily_check.py`).
 
 ![Ukážka súhrnu](docs/ukazka-suhrnu.png)
 
-## Čo vie
+### ✨ Čo dokáže
 
-- 🔴/🟡 testy a písomky navrchu, aj tie ohlásené len v správe učiteľky
-- denný / týždenný súhrn za každé dieťa zvlášť
-- „čo má zajtra?“, „kedy končí?“ z rozvrhu
-- kalendár akcií a prázdnin, export do `.ics`
-- ospravedlnenky, odhlásenie obeda, odpovede na správy (vždy s potvrdením)
-- viac detí a viac škôl na jednom EduPage konte (prepínanie bez hesla), počet detí nie je obmedzený
-- odpovedá v jazyku, v akom sa pýtaš (slovensky, česky, anglicky…)
+- 🔴/🟡 **Testy a písomky vždy navrchu** (🔴 dnes/zajtra, 🟡 do 7 dní) – vrátane testov ohlásených len v texte správy od učiteľky.
+- **Denný a týždenný súhrn** za každé dieťa zvlášť.
+- **Rozvrh a suplovanie** – odpovede na otázky *„čo má zajtra?“*, *„kedy končí?“*, zrušené hodiny a zmeny v rozvrhu.
+- **Jedáleň a platby** – dnešný obed a novozverejnené predpisy platieb.
+- **Kalendár akcií a prázdnin** s exportom do `.ics` (`edupage-events.ics`) a pripomienkou večer pred testom.
+- **Interaktívne akcie** – ospravedlnenky, odhlásenie obeda, odpovede na správy (vždy najprv ukáže návrh a čaká na potvrdenie).
+- **Viac detí a viac škôl** na jednom EduPage konte (prepínanie bez hesla alebo samostatné sledovanie cez konfiguráciu).
+- **Viacjazyčnosť** – odpovedá v jazyku, v akom sa pýtaš (slovensky, česky, anglicky…).
 
-## Súhrnné reporty (edupage-report)
+### 📊 Súhrnné reporty (`edupage-report`)
 
-- **Rodinný report** – týždenný alebo mesačný, za každé dieťa zvlášť: testy s odpočtom, napísané testy, DÚ, akcie, dochádzka, voliteľne známky a na konci zoznam „čo treba urobiť“.
-- **Stránka triedy** – zdieľateľný prehľad pre spolužiakov: najbližší test s odpočtom dní, počítadlo pri každom teste, zoznam po týždňoch a sekcia „Už bolo“. Obsahuje len údaje triedy, nikdy známky, dochádzku ani mená a kontakty.
+- **Rodinný report (súkromný)** – týždenný alebo mesačný prehľad za každé dieťa zvlášť: blízke testy s odpočtom dní, už napísané testy, DÚ, školské akcie, dochádzka, voliteľne známky a na záver praktický zoznam *„Čo treba urobiť“* (podpísať, zaplatiť, priniesť).
+- **Stránka triedy (zdieľateľná)** – moderná HTML stránka pre spolužiakov alebo ostatných rodičov: najbližší test s veľkým odpočtom dní, počítadlo pri každom teste, prehľad po týždňoch a sekcia *„Už bolo“*. **Prísne súkromie:** obsahuje výlučne údaje na úrovni triedy – nikdy nie známky, dochádzku, mená ani kontakty.
 
-Príklady: „Sprav týždenný report pre obe deti“, „Daj testy a akcie 4.A na stránku“.
+*Príklady:* „Sprav týždenný report pre obe deti“, „Daj testy a akcie 4.A na stránku“.
 
-## Upozornenia na nové známky a testy (edupage-notify)
+### 🔔 Upozornenia na novinky (`edupage-notify`)
 
-Sleduje EduPage a dá vedieť, **len keď niečo pribudne** — nová známka alebo novo ohlásený test. Pamätá si, čo už hlásil, takže neotravuje opakovane. Najlepšie ako naplánovaná úloha poobede cez pracovné dni.
+Sleduje EduPage a ozve sa **len vtedy, keď niečo reálne pribudne**:
+- 🆕 nová známka
+- 🆕 novo ohlásený test alebo písomka
+- 🆕 nová domáca úloha
+- 🆕 zmena v rozvrhu (suplovanie pre triedu dieťaťa)
+- 🆕 nový predpis platby
 
-Príklady: „Upozorni ma, keď pribudne nová známka“, „Sleduj testy a daj vedieť večer predtým“.
+Pamätá si predchádzajúci stav v JSON súbore, takže neotravuje opakovane s tými istými položkami. Pri prvom spustení si ticho uloží východiskový stav (nespamuje históriou). Ak sa nepodarí pripojiť k EduPage, nezostane ticho, ale upozorní na výpadok kontroly.
 
 ![Ukážka notifikácie](docs/ukazka-notifikacie.png)
 
-## Pre viac rodičov / nasadenie
-
-Toto je navrhnuté tak, aby si to **každý rodič nastavil sám** a videl len svoje EduPage — žiadne heslá si navzájom nedávate. Hotový jednostranový návod, ktorý môžeš poslať komukoľvek: **[docs/pre-rodicov.md](docs/pre-rodicov.md)** (aj [English](docs/for-parents.md) a [Čeština](docs/pro-rodice.md)). Nápady do budúcna (vrátane možnej služby) sú v [ROADMAP.md](ROADMAP.md).
-
-## Inštalácia
+### 🚀 Inštalácia (Claude Plugin / Skill)
 
 **Claude Code / Cowork (plugin):**
 
-```
+```bash
 /plugin marketplace add sano77/edupage-skills
 /plugin install edupage@edupage-skills
 ```
 
-**Claude.ai / desktop app (len skill):** stiahni priečinok `plugins/edupage/skills/edupage-reader`, zabaľ ho do ZIP a nahraj v *Settings → Capabilities → Skills*.
+**Claude.ai / Desktop App (samostatný skill):**
+Stiahni priečinok `plugins/edupage/skills/edupage-reader`, zabaľ ho do `.zip` a nahraj v *Settings → Capabilities → Skills*.
 
-Potrebuješ rozšírenie **Claude in Chrome** a byť v Chrome prihlásený do EduPage.
+Pre režim v prehliadači potrebuješ rozšírenie **Claude in Chrome** a byť v Chrome prihlásený do EduPage.
 
-## Headless Engine (Automatizácia bez prehliadača)
+### ⚙️ Headless Engine (Automatizácia bez prehliadača)
 
-Ak chceš EduPage monitorovať autonómne v príkazovom riadku bez nutnosti spusteného prehliadača Chrome:
+Ak chceš EduPage kontrolovať autonómne v príkazovom riadku (macOS, Linux, Windows) bez otvoreného prehliadača Chrome:
 
-1. Nainštaluj závislosti:
+1. **Nainštaluj závislosti:**
    ```bash
    pip install -r automation/requirements.txt
    ```
-2. Vytvor si `.env` súbor (skopíruj `automation/.env.example` do `.env`):
-   ```bash
-   cp automation/.env.example .env
+2. **Nastav prihlasovacie údaje v `.env`** (alebo skript jednoducho spusti — pri prvom behu v termináli sa ťa na URL a prihlásenie interaktívne opýta a bezpečne ich uloží s právami `chmod 600`):
+   ```env
+   EDUPAGE_USERNAME=rodic@example.com
+   EDUPAGE_PASSWORD=tajneheslo
+   EDUPAGE_URL=https://mojaskola.edupage.org
+   EDUPAGE_LANG=sk
    ```
-   A doplň prihlasovacie meno, heslo a celú URL školy (alebo subdoménu):
-```env
-EDUPAGE_USERNAME=rodic@example.com
-EDUPAGE_PASSWORD=tajneheslo
-EDUPAGE_URL=https://mojaskola.edupage.org
-```
-
-3. Spusti kontrolu alebo súhrn:
+3. **Spusti kontrolu alebo súhrn:**
    ```bash
-   python3 automation/edupage_daemon.py --check     # skontroluje a vypíše len novinky
-   python3 automation/edupage_daemon.py --summary   # vypíše kompletný prehľad
-   python3 automation/edupage_daemon.py --ics       # vygeneruje edupage-events.ics
+   python3 automation/edupage_daemon.py --check     # skontroluje a vypíše len novinky (diff)
+   python3 automation/edupage_daemon.py --summary   # vypíše kompletný prehľad (písomky, DÚ, rozvrh, obed, známky)
+   python3 automation/edupage_daemon.py --ics       # vygeneruje kalendár edupage-events.ics
    ```
 
-Parametre je možné zadať aj priamo cez prepínače v CLI:
+Parametre môžeš zadať aj priamo cez CLI prepínače:
 ```bash
-python3 automation/edupage_daemon.py --url "https://mojaskola.edupage.org" --username "..." --password "..."
+python3 automation/edupage_daemon.py --url "https://mojaskola.edupage.org" --username "..." --password "..." --class "5.B" --lang sk
 ```
 
-### Denná kontrola viacerých detí s e-mailom
+#### ✉️ Denná kontrola viacerých detí s odoslaním na e-mail (`daily_check.py`)
 
-`edupage_daemon.py` rieši jednu školu na jeden beh. Ak máš viac detí (prípadne
-na rôznych školách) a chceš výsledok dostať e-mailom, použi obálku
-`automation/daily_check.py`.
+`edupage_daemon.py` kontroluje jednu školu na jeden beh. Ak máš viac detí (aj na rôznych školách) a chceš dostávať e-mailom súhrn zmien, použi `automation/daily_check.py`:
 
-1. Skopíruj vzor konfigurácie a vyplň ho:
+1. Skopíruj vzor konfigurácie a uprav ho:
    ```bash
    cp automation/children.example.json automation/children.json
    chmod 600 automation/children.json
    ```
-   `children.json` je v `.gitignore` — mená detí, školy ani tvoj e-mail sa
-   tak nedostanú do repozitára.
-
-2. Spusti:
+   *(Súbor `children.json` je v `.gitignore` — mená detí, školy ani tvoj e-mail sa nedostanú do repozitára).*
+2. Spusti dennú kontrolu:
    ```bash
    .venv/bin/python automation/daily_check.py
    ```
 
-Hlási nové známky, písomky, domáce úlohy, zverejnené platby a zmeny v rozvrhu
-(suplovanie pre triedu dieťaťa — preto `class` v konfigurácii). Obed a rozvrh
-na dnes nájdeš v `--summary`.
+Každé dieťa má vlastný stavový súbor (`state-<meno>.json`). Keď nie je nič nové, skript nepošle žiadny e-mail. **Ak však kontrola zlyhá, chybové hlásenie pošle vždy**, aby sa nestalo, že monitorovanie ticho nefunguje.
 
-Každé dieťa sa kontroluje zvlášť a má vlastný stavový súbor, takže si stavy
-neprepisujú. Keď nie je nič nové, skript nepošle nič. **Zlyhanie pošle vždy** —
-aby sa nestalo, že kontrola ticho nebeží.
+### 🔒 Súkromie a bezpečnosť
 
-`smtp_script` v konfigurácii je cesta k vlastnému skriptu na odoslanie pošty
-s rozhraním `send_smtp_to.py <prijemca> <predmet> <html_subor> [text_subor]`.
-
-
-## Príklady
-
-- „Čo je nové v EduPage?“
-- „Aké testy majú deti tento týždeň?“
-- „Čo má Janka zajtra?“
-- „Napíš ospravedlnenku na piatok z rodinných dôvodov“
-
-## Súkromie
-
-Repozitár pri každom pushi kontroluje GitHub Actions (`scripts/privacy_check.py` + gitleaks): e-maily, telefóny, IBAN, rodné čísla, čísla OP, skutočné adresy škôl na EduPage, GPS v obrázkoch a súkromný zoznam slov uložený len ako kľúčované hashe.
-
-Skill je napísaný po anglicky, aby ho mohli použiť rodičia kdekoľvek, ale odpovedá po slovensky, keď sa pýtaš po slovensky. Neobsahuje žiadne mená, školy ani prihlasovacie údaje – deti a školy si zistí z tvojho účtu pri prvom spustení. Údaje o deťoch zostávajú v tvojom chate.
+- Repozitár neobsahuje žiadne osobné údaje, mená detí, školy ani prihlasovacie údaje.
+- Každý push je automaticky kontrolovaný cez GitHub Actions (`scripts/privacy_check.py` + `gitleaks`): deteguje e-maily, telefónne čísla, IBAN, rodné čísla, čísla OP, reálne subdomény `*.edupage.org`, EXIF GPS súradnice v obrázkoch a súkromný zoznam slov uložený len ako kryptografické hashe (`.privacy-denylist.sha256`).
+- Pre zdieľanie s inými rodičmi je pripravený jednoduchý návod v [docs/pre-rodicov.md](docs/pre-rodicov.md), kde si každý rodič nastaví vlastný účet bez zdieľania hesiel.
 
 ---
 
-## English
+## 🇬🇧 English
 
-A Claude skill for parents using [EduPage](https://www.edupage.org) (common in Slovakia, Czechia and other countries). Through **Claude in Chrome** it reads your signed-in parent account and puts **upcoming tests first**, then homework, timetable, teacher messages and school events.
+Three Claude skills and a standalone headless automation engine for parents using [EduPage](https://www.edupage.org) (widely used by schools in Slovakia, Czechia, and over 150 countries):
 
-- any number of children, also at different schools on one account
-- daily / weekly summary per child, "what's on tomorrow?", events calendar with `.ics` export
-- absence excuses, cancelling lunch, replying to teachers – always shown first and sent only after your explicit "yes"
-- a second skill, **edupage-report**, builds weekly/monthly family reports and a shareable class agenda page with a test countdown
-- answers in your language; never stores passwords or children's data outside your chat
+1. **edupage-reader** – daily & weekly overview, upcoming exams first, timetable, homework, school canteen menu, and absence excuses.
+2. **edupage-report** – comprehensive weekly/monthly family reports and a shareable class agenda web page with live exam countdowns.
+3. **edupage-notify** – smart differential alerts that notify you **only when something new appears** (grades, announced exams, homework, payments, or timetable substitutions).
 
-Install in Claude Code / Cowork:
+See [CONTENTS.md](CONTENTS.md) for the full repository architecture and [docs/for-parents.md](docs/for-parents.md) for a non-technical one-page parent guide.
 
-```
+### ✨ Key Features
+
+- 🔴/🟡 **Exams & Tests First:** Always highlighted at the top of each child's overview (🔴 today/tomorrow, 🟡 within 7 days), including tests mentioned only inside teacher messages.
+- **Multi-Child & Multi-School Support:** Works seamlessly for any number of children, even if they attend different schools.
+- **Timetable & Substitutions:** Answers *"What does she have tomorrow?"*, *"When does school end?"*, and highlights cancelled or substituted lessons for the child's specific class.
+- **Canteen & Payments:** Shows today's school lunch menu and newly published school fee/payment prescriptions.
+- **Calendar Export (`.ics`):** Exports upcoming tests, homework, and school events into `edupage-events.ics` with an automatic reminder at 18:00 the evening before each test.
+- **Safe Interactive Actions:** Drafts absence excuses, lunch cancellations, and replies to teachers — always displays the exact preview first and submits **only after your explicit confirmation**.
+- **Two Execution Modes:**
+  - **Browser Mode (`Claude in Chrome`):** Zero-credential setup using your already signed-in Chrome session.
+  - **Headless Engine (`automation/`):** Fast, standalone Python CLI daemon speaking directly to the EduPage API, ideal for cron/launchd schedules and automated email digests.
+- **Multilingual:** Responds in the language you ask in (English, Slovak, Czech, etc.).
+
+### 📊 Summary Reports (`edupage-report`)
+
+- **Family Report (Private):** Weekly or monthly breakdown per child — upcoming tests with day countdowns, completed tests, homework due dates, school events, attendance status, optional grades, and a prioritized *"To-Do for Parents"* checklist at the end.
+- **Class Agenda Page (Shareable):** Generates a clean, self-contained HTML page (`assets/agenda-template.html`) for classmates and other parents featuring a countdown to the next exam, weekly agenda grouping, and an *"Already Done"* archive. **Strict privacy by design:** includes only class-level items — never grades, attendance, personal messages, names, or contact details.
+
+*Examples:* *"Build a weekly report for both kids"*, *"Create a shareable class page with upcoming tests for 4.A"*.
+
+### 🔔 Smart Differential Alerts (`edupage-notify`)
+
+Monitors EduPage in the background and alerts you **only when new items appear** since the last check:
+- 🆕 New grade posted
+- 🆕 Newly announced exam or quiz
+- 🆕 New homework assignment
+- 🆕 Timetable change / substitution for the child's class
+- 🆕 New payment / fee published
+
+State is persisted locally per child (`edupage-notify-state.json` or `state-<child>.json`). On the first run, it silently records the baseline without flooding you with historical items. If EduPage is unreachable, it actively alerts you so a broken schedule never goes unnoticed.
+
+### 🚀 Installation (Claude Plugin / Skill)
+
+**Claude Code / Cowork (Plugin Marketplace):**
+
+```bash
 /plugin marketplace add sano77/edupage-skills
 /plugin install edupage@edupage-skills
 ```
 
-### Headless Engine (Browserless Automation)
+**Claude.ai / Desktop App (Standalone Skill):**
+Download the `plugins/edupage/skills/edupage-reader` folder (and optionally `edupage-report` / `edupage-notify`), compress it into a `.zip` file, and upload it under *Settings → Capabilities → Skills*.
 
-Run EduPage checks directly from the command line without keeping Chrome open (supports macOS, Linux and Windows):
+### ⚙️ Headless Engine (Browserless CLI & Automation)
 
-1. Install dependencies:
+Run EduPage checks directly from the terminal on **macOS, Linux, or Windows** without keeping Chrome open:
+
+1. **Install Python dependencies:**
    ```bash
    pip install -r automation/requirements.txt
    ```
-2. Create your `.env` file (copy `automation/.env.example` to `.env`):
-   - **macOS / Linux:** `cp automation/.env.example .env`
-   - **Windows (PowerShell / CMD):** `copy automation\.env.example .env`
-   
-   Set your credentials and school URL:
+2. **Configure credentials in `.env`** (or simply run the script in a terminal — on first launch, it interactively prompts for your school URL and credentials and saves `.env` with `chmod 600` permissions):
    ```env
    EDUPAGE_USERNAME=parent@example.com
    EDUPAGE_PASSWORD=secretpassword
-   EDUPAGE_URL=https://mojaskola.edupage.org
+   EDUPAGE_URL=https://myschool.edupage.org
+   EDUPAGE_LANG=en
    ```
-   *(Or just run the script directly — on first launch, it will ask for your URL and credentials interactively).*
-
-3. Run checks:
+3. **Run commands:**
    - **macOS / Linux:**
      ```bash
-     python3 automation/edupage_daemon.py --check
-     python3 automation/edupage_daemon.py --summary
-     python3 automation/edupage_daemon.py --ics
+     python3 automation/edupage_daemon.py --check     # Check and print only new items (diff)
+     python3 automation/edupage_daemon.py --summary   # Print full overview (exams, homework, timetable, lunch, grades)
+     python3 automation/edupage_daemon.py --ics       # Generate edupage-events.ics calendar file
      ```
    - **Windows:**
      ```cmd
@@ -184,31 +206,43 @@ Run EduPage checks directly from the command line without keeping Chrome open (s
      python automation\edupage_daemon.py --ics
      ```
 
-Or pass parameters directly via CLI:
+You can also pass parameters directly via CLI flags:
 ```bash
-python3 automation/edupage_daemon.py --url "https://mojaskola.edupage.org" --username "..." --password "..."
+python3 automation/edupage_daemon.py --url "https://myschool.edupage.org" --username "..." --password "..." --class "5.B" --lang en
 ```
 
-#### Daily check for several children, delivered by e-mail
+#### ✉️ Daily Multi-Child Check with Email Delivery (`daily_check.py`)
 
-`edupage_daemon.py` handles one school per run. For several children — possibly
-at different schools — and e-mail delivery, use `automation/daily_check.py`.
+`edupage_daemon.py` checks one school per execution. If you have multiple children (including at different schools) and want automated email notifications whenever something new appears, use the wrapper `automation/daily_check.py`:
 
-Copy `automation/children.example.json` to `automation/children.json`, fill it
-in and `chmod 600` it; the file is gitignored, so names, schools and your
-e-mail address stay out of the repository. Then run
-`.venv/bin/python automation/daily_check.py`.
+1. Copy the example configuration and fill in your details:
+   ```bash
+   cp automation/children.example.json automation/children.json
+   chmod 600 automation/children.json
+   ```
+   *(`children.json` is gitignored so child names, school URLs, and email addresses never enter the repository).*
+2. Run the daily check (e.g., via `cron` or macOS `launchd`):
+   ```bash
+   .venv/bin/python automation/daily_check.py
+   ```
 
-It reports new grades, exams, homework, published payments and timetable
-changes (substitutions for the child's own class — hence `class` in the
-config). Lunch and today's timetable live in `--summary`.
+Each child is checked independently with a separate state file. When nothing has changed, no email is sent. **Failures are always emailed** so a broken check never fails silently.
 
-Each child is checked separately with its own state file. Nothing is sent when
-there is nothing new, but failures are always reported, so a silently broken
-check cannot go unnoticed.
+### 💬 Example Prompts in Claude
 
-Try: *"What's new in EduPage?"*, *"Which tests do the kids have this week?"*, *"Excuse Friday's absence for family reasons."*
+- *"What's new in EduPage?"*
+- *"Which tests do the kids have this week?"*
+- *"What does Emma have tomorrow and when does school end?"*
+- *"Write an absence excuse for Friday due to family reasons."*
+- *"Export upcoming exams to my calendar."*
 
-Neoficiálny projekt, nie je spojený so spoločnosťou asc Applied Software Consultants.
+### 🔒 Privacy & Security Guardrails
 
-MIT License
+- **Zero personal data in repo:** The codebase contains no child names, school subdomains, or credentials.
+- **Automated CI Privacy Scanner:** Every push is verified by GitHub Actions (`scripts/privacy_check.py` + `gitleaks`) blocking emails, phone numbers, IBANs, national IDs, real `*.edupage.org` subdomains, image EXIF GPS metadata, and a salted SHA-256 denylist (`.privacy-denylist.sha256`).
+
+---
+
+*Unofficial project, not affiliated with aSc Applied Software Consultants, s.r.o. / Neoficiálny projekt, nie je spojený so spoločnosťou aSc Applied Software Consultants, s.r.o.*
+
+**License:** [MIT](LICENSE)
