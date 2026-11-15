@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="plugins/edupage/assets/icon.png" alt="EduPage Assistent" width="240">
+</p>
+
 # EduPage skills pre Claude
 
 > **Pre rodičov / for parents:** jednoduchý návod je v [docs/pre-rodicov.md](docs/pre-rodicov.md) · [English](docs/for-parents.md) · [Čeština](docs/pro-rodice.md)

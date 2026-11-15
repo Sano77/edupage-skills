@@ -14,7 +14,8 @@ edupage-skills/
 │     ├─ edupage-report/
 │     │  ├─ SKILL.md                         # Skill 2 – reporty
 │     │  └─ assets/agenda-template.html      # šablóna zdieľateľnej stránky triedy
-│     └─ edupage-notify/SKILL.md             # Skill 3 – upozornenia
+│     ├─ edupage-notify/SKILL.md             # Skill 3 – upozornenia
+│     └─ assets/icon.png                    # ikona pluginu (plugin.json: icon)
 ├─ automation/                               # Headless automatizácia & monitor
 │  ├─ edupage_daemon.py                      # samostatný headless CLI skript
 │  ├─ daily_check.py                         # denná kontrola viacerých detí + e-mail
