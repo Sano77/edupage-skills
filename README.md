@@ -21,11 +21,15 @@ Kompletná štruktúra repozitára je popísaná v [CONTENTS.md](CONTENTS.md).
 
 Skill vytiahne z rodičovského účtu v EduPage to najdôležitejšie: **najbližšie testy a písomky navrchu**, domáce úlohy, rozvrh, suplovanie, správy od učiteľov, platby a akcie školy. Funguje pre ľubovoľný počet detí, aj keď každé chodí na inú školu.
 
-Podporuje dva režimy fungovania:
-- **Cez prehliadač (Claude in Chrome):** Číta prihlásený EduPage priamo v tvojom prehliadači. Heslo nikam neukladá a nič neodošle (ospravedlnenka, odpoveď učiteľke, odhlásenie obeda) bez tvojho výslovného „áno“.
-- **Headless Engine (bez prehliadača):** Samostatný Python CLI skript (`automation/edupage_daemon.py`), ktorý komunikuje priamo s EduPage API a dokáže bežať plne automaticky na pozadí (vrátane denného e-mailového súhrnu pre viac detí cez `daily_check.py`).
-
 ![Ukážka súhrnu](docs/ukazka-suhrnu.png)
+
+### Ako číta EduPage
+
+Plugin podporuje tri spôsoby práce podľa toho, čo máš práve poruke:
+
+1. **Cez prehliadač (`Claude in Chrome` + `collect.js`):** Claude otvorí EduPage v tvojom Chrome, kde si prihlásený, a v tej karte spustí rýchly skript ([`collect.js`](plugins/edupage/skills/edupage-reader/scripts/collect.js)). Ten si v priebehu sekundy vypýta tie isté dáta, z ktorých sa skladajú stránky EduPage (testy, DÚ, správy, rozvrh, známky) bez pomalého klikania. Do EduPage sa prihlasuješ sám – Claude heslo nikdy nepýta ani nevidí a nič neodošle (ospravedlnenka, odpoveď učiteľke, odhlásenie obeda) bez tvojho výslovného „áno“.
+2. **Z mobilu bez počítača (screenshoty a fotky):** Keď nie si pri počítači, stačí mu v chate poslať screenshot z EduPage appky alebo fotku papierového oznamu zo školy (žiacka knižka, list, tabuľa) a spraví ti rovnaký prehľad.
+3. **Headless Engine (`automation/`):** Samostatný Python CLI skript (`edupage_daemon.py`), ktorý komunikuje priamo s EduPage API bez otvoreného prehliadača – ideálny na automatické denné kontroly na pozadí a e-mailové súhrny (`daily_check.py`).
 
 ### ✨ Čo dokáže
 
@@ -36,6 +40,7 @@ Podporuje dva režimy fungovania:
 - **Kalendár akcií a prázdnin** s exportom do `.ics` (`edupage-events.ics`) a pripomienkou večer pred testom.
 - **Interaktívne akcie** – ospravedlnenky, odhlásenie obeda, odpovede na správy (vždy najprv ukáže návrh a čaká na potvrdenie).
 - **Viac detí a viac škôl** na jednom EduPage konte (prepínanie bez hesla alebo samostatné sledovanie cez konfiguráciu).
+- **Z mobilu bez počítača** – prehľad zo screenshotov EduPage appky alebo fotiek papierových oznamov.
 - **Viacjazyčnosť** – odpovedá v jazyku, v akom sa pýtaš (slovensky, česky, anglicky…).
 
 ### 📊 Súhrnné reporty (`edupage-report`)
@@ -54,7 +59,7 @@ Sleduje EduPage a ozve sa **len vtedy, keď niečo reálne pribudne**:
 - 🆕 zmena v rozvrhu (suplovanie pre triedu dieťaťa)
 - 🆕 nový predpis platby
 
-Pamätá si predchádzajúci stav v JSON súbore, takže neotravuje opakovane s tými istými položkami. Pri prvom spustení si ticho uloží východiskový stav (nespamuje históriou). Ak sa nepodarí pripojiť k EduPage, nezostane ticho, ale upozorní na výpadok kontroly.
+Pamätá si predchádzajúci stav v JSON súbore, takže neotravuje opakovane s tými istými položkami. Pri prvom spustení si ticho uloží východiskový stav (nespamuje históriou). Najlepšie funguje ako naplánovaná úloha poobede cez pracovné dni (notifikácia do mobilu alebo na e-mail). Ak sa nepodarí pripojiť k EduPage, nezostane ticho, ale upozorní na výpadok kontroly.
 
 ![Ukážka notifikácie](docs/ukazka-notifikacie.png)
 
@@ -67,10 +72,10 @@ Pamätá si predchádzajúci stav v JSON súbore, takže neotravuje opakovane s 
 /plugin install edupage@edupage-skills
 ```
 
-**Claude.ai / Desktop App (samostatný skill):**
-Stiahni priečinok `plugins/edupage/skills/edupage-reader`, zabaľ ho do `.zip` a nahraj v *Settings → Capabilities → Skills*.
+**Claude.ai / Desktop App (skilly):**
+Stiahni priečinky z `plugins/edupage/skills/` (`edupage-reader`, voliteľne `edupage-report` a `edupage-notify`), každý zabaľ do `.zip` a nahraj v *Settings → Capabilities → Skills*.
 
-Pre režim v prehliadači potrebuješ rozšírenie **Claude in Chrome** a byť v Chrome prihlásený do EduPage.
+Pre režim v prehliadači potrebuješ počítač s rozšírením **Claude in Chrome** a byť v Chrome prihlásený do EduPage.
 
 ### ⚙️ Headless Engine (Automatizácia bez prehliadača)
 
@@ -116,11 +121,19 @@ python3 automation/edupage_daemon.py --url "https://mojaskola.edupage.org" --use
 
 Každé dieťa má vlastný stavový súbor (`state-<meno>.json`). Keď nie je nič nové, skript nepošle žiadny e-mail. **Ak však kontrola zlyhá, chybové hlásenie pošle vždy**, aby sa nestalo, že monitorovanie ticho nefunguje.
 
+### 💬 Príklady
+
+- „Čo je nové v EduPage?“
+- „Aké testy majú deti tento týždeň?“
+- „Čo má Janka zajtra?“
+- „Napíš ospravedlnenku na piatok z rodinných dôvodov“
+- *(fotka zo žiackej knižky)* „Čo z toho treba stihnúť tento týždeň?“
+
 ### 🔒 Súkromie a bezpečnosť
 
 - Repozitár neobsahuje žiadne osobné údaje, mená detí, školy ani prihlasovacie údaje.
 - Každý push je automaticky kontrolovaný cez GitHub Actions (`scripts/privacy_check.py` + `gitleaks`): deteguje e-maily, telefónne čísla, IBAN, rodné čísla, čísla OP, reálne subdomény `*.edupage.org`, EXIF GPS súradnice v obrázkoch a súkromný zoznam slov uložený len ako kryptografické hashe (`.privacy-denylist.sha256`).
-- Pre zdieľanie s inými rodičmi je pripravený jednoduchý návod v [docs/pre-rodicov.md](docs/pre-rodicov.md), kde si každý rodič nastaví vlastný účet bez zdieľania hesiel.
+- Pre zdieľanie s inými rodičmi je pripravený jednoduchý návod v [docs/pre-rodicov.md](docs/pre-rodicov.md) (aj [English](docs/for-parents.md) a [Čeština](docs/pro-rodice.md)), kde si každý rodič nastaví vlastný účet bez zdieľania hesiel.
 
 ---
 
@@ -134,6 +147,14 @@ Three Claude skills and a standalone headless automation engine for parents usin
 
 See [CONTENTS.md](CONTENTS.md) for the full repository architecture and [docs/for-parents.md](docs/for-parents.md) for a non-technical one-page parent guide.
 
+### How It Reads EduPage
+
+The plugin supports three ways of working depending on your setup:
+
+1. **Browser Fast Path (`Claude in Chrome` + `collect.js`):** Claude opens EduPage in your signed-in Chrome tab and runs a lightweight collector script ([`collect.js`](plugins/edupage/skills/edupage-reader/scripts/collect.js)) that fetches the underlying page data (tests, homework, messages, timetable, grades) in one second, falling back to page navigation if needed. You sign in yourself — Claude never asks for, sees, or stores your password, and never submits anything without your explicit *"yes"*.
+2. **On Your Phone Without a Computer (Screenshots & Photos):** Send screenshots from the EduPage mobile app or photos of paper school notices (pupil's book, handouts, board) in the chat to get the exact same structured overview.
+3. **Headless Engine (`automation/`):** A standalone Python CLI daemon (`edupage_daemon.py`) speaking directly to the EduPage API without a browser — ideal for cron/launchd schedules and automated multi-child email digests (`daily_check.py`).
+
 ### ✨ Key Features
 
 - 🔴/🟡 **Exams & Tests First:** Always highlighted at the top of each child's overview (🔴 today/tomorrow, 🟡 within 7 days), including tests mentioned only inside teacher messages.
@@ -142,9 +163,6 @@ See [CONTENTS.md](CONTENTS.md) for the full repository architecture and [docs/fo
 - **Canteen & Payments:** Shows today's school lunch menu and newly published school fee/payment prescriptions.
 - **Calendar Export (`.ics`):** Exports upcoming tests, homework, and school events into `edupage-events.ics` with an automatic reminder at 18:00 the evening before each test.
 - **Safe Interactive Actions:** Drafts absence excuses, lunch cancellations, and replies to teachers — always displays the exact preview first and submits **only after your explicit confirmation**.
-- **Two Execution Modes:**
-  - **Browser Mode (`Claude in Chrome`):** Zero-credential setup using your already signed-in Chrome session.
-  - **Headless Engine (`automation/`):** Fast, standalone Python CLI daemon speaking directly to the EduPage API, ideal for cron/launchd schedules and automated email digests.
 - **Multilingual:** Responds in the language you ask in (English, Slovak, Czech, etc.).
 
 ### 📊 Summary Reports (`edupage-report`)
@@ -174,8 +192,8 @@ State is persisted locally per child (`edupage-notify-state.json` or `state-<chi
 /plugin install edupage@edupage-skills
 ```
 
-**Claude.ai / Desktop App (Standalone Skill):**
-Download the `plugins/edupage/skills/edupage-reader` folder (and optionally `edupage-report` / `edupage-notify`), compress it into a `.zip` file, and upload it under *Settings → Capabilities → Skills*.
+**Claude.ai / Desktop App (Standalone Skills):**
+Download the folders from `plugins/edupage/skills/` (`edupage-reader`, and optionally `edupage-report` and `edupage-notify`), compress each into a `.zip` file, and upload them under *Settings → Capabilities → Skills*.
 
 ### ⚙️ Headless Engine (Browserless CLI & Automation)
 
@@ -234,7 +252,7 @@ Each child is checked independently with a separate state file. When nothing has
 - *"Which tests do the kids have this week?"*
 - *"What does Emma have tomorrow and when does school end?"*
 - *"Write an absence excuse for Friday due to family reasons."*
-- *"Export upcoming exams to my calendar."*
+- *(photo of a pupil's book)* *"What needs to be done from this page this week?"*
 
 ### 🔒 Privacy & Security Guardrails
 

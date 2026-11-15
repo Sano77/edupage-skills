@@ -1,6 +1,6 @@
 {
   "name": "edupage",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "Rodičovský prehľad z EduPage cez Claude in Chrome: testy, rozvrh, DÚ, správy, súhrny, kalendár a ospravedlnenky.",
   "icon": "./assets/icon.png",
   "author": {
